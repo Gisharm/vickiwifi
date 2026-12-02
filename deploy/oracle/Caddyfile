@@ -1,0 +1,18 @@
+{
+    email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+    encode zstd gzip
+
+    @blocked path /install /install/* /deploy /deploy/* /.env /.dockerignore /.gitignore /.github /.github/* /config.php /config.sample.php /Dockerfile /composer.json /composer.lock /README.md /pages_template /pages_template/* /system/cache/* /system/uploads/sms/* /system/uploads/invoices/*
+    respond @blocked 404
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options SAMEORIGIN
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+
+    reverse_proxy app:80
+}

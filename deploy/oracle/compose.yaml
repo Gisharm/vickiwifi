@@ -1,0 +1,120 @@
+name: nuxbill
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: nuxbill
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    entrypoint: ["/bin/bash", "/usr/local/bin/nuxbill-entrypoint.sh"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Africa/Nairobi}
+      APP_URL: https://${DOMAIN}
+      DB_HOST: mysql
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      DB_NAME: ${MYSQL_DATABASE}
+    volumes:
+      - ./config.production.php:/var/www/html/config.php:ro
+      - ./php.ini:/usr/local/etc/php/conf.d/zz-nuxbill.ini:ro
+      - ./apache-https.conf:/etc/apache2/conf-enabled/zz-proxy-https.conf:ro
+      - ./entrypoint.sh:/usr/local/bin/nuxbill-entrypoint.sh:ro
+      - ./notifications.default.json:/usr/local/share/nuxbill/notifications.default.json:ro
+      - ./user.default.jpg:/usr/local/share/nuxbill/user.default.jpg:ro
+      - nuxbill_cache:/var/www/html/system/cache
+      - nuxbill_uploads:/var/www/html/system/uploads
+      - nuxbill_plugins:/var/www/html/system/plugin
+      - nuxbill_gateways:/var/www/html/system/paymentgateway
+      - nuxbill_pages:/var/www/html/pages
+      - nuxbill_compiled:/var/www/html/ui/compiled
+      - nuxbill_ui_cache:/var/www/html/ui/cache
+      - nuxbill_ui_custom:/var/www/html/ui/ui_custom
+      - nuxbill_themes:/var/www/html/ui/themes
+      - nuxbill_lang:/var/www/html/system/lan
+      - nuxbill_devices:/var/www/html/system/devices
+    networks:
+      - nuxbill
+
+  mysql:
+    image: mysql:8.0
+    container_name: nuxbill-mysql
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      TZ: ${TZ:-Africa/Nairobi}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ../../install/phpnuxbill.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./mysql-init/02-admin.sql:/docker-entrypoint-initdb.d/02-admin.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h 127.0.0.1 -u root --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    networks:
+      - nuxbill
+
+  caddy:
+    image: caddy:2
+    container_name: nuxbill-caddy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - nuxbill
+
+volumes:
+  mysql_data:
+  caddy_data:
+  caddy_config:
+  nuxbill_cache:
+  nuxbill_uploads:
+  nuxbill_plugins:
+  nuxbill_gateways:
+  nuxbill_pages:
+  nuxbill_compiled:
+  nuxbill_ui_cache:
+  nuxbill_ui_custom:
+  nuxbill_themes:
+  nuxbill_lang:
+  nuxbill_devices:
+
+networks:
+  nuxbill:

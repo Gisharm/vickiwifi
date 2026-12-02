@@ -84,6 +84,8 @@ If the app has already been installed and the database is configured, the fronte
 
 [Installation instructions](https://github.com/hotspotbilling/phpnuxbill/wiki)
 
+- [Oracle Cloud Always Free deployment (Docker Compose + Caddy)](deploy/oracle/README.md)
+
 ## Freeradius
 
 Support [Freeradius with Database](https://github.com/hotspotbilling/phpnuxbill/wiki/FreeRadius)
